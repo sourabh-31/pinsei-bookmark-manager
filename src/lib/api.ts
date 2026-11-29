@@ -52,8 +52,20 @@ export async function signInWithGoogle() {
 }
 
 export async function signOut() {
+  // Since @supabase/supabase-js 2.119 (auth-js, first release after v2.118.0)
+  // a failed signOut() with the default "global" scope no longer clears the
+  // local session: the error is returned, no SIGNED_OUT event fires, and the
+  // user stays signed in on this device. Upstream's documented replacement is
+  // to retry with the "local" scope, which removes the session before the
+  // revoke request so signing out of this device never depends on the network.
+  // The global error is still thrown afterwards, matching the pre-2.119
+  // behaviour where a failed global sign-out cleared the session and reported
+  // the error.
   const { error } = await supabase.auth.signOut();
-  if (error) throw error;
+  if (error) {
+    await supabase.auth.signOut({ scope: "local" });
+    throw error;
+  }
 }
 
 export async function updateUserPassword(password: string) {
